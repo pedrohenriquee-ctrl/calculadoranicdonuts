@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Custo & Margem — Tortas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<style>
+  :root{
+    --paper:#FAF5EC;
+    --paper-2:#F1E8D8;
+    --crust:#3B2A20;
+    --crust-soft:#6B5544;
+    --yolk:#E7A93C;
+    --yolk-deep:#C98A24;
+    --tomato:#B84A32;
+    --sage:#5C7A54;
+    --line:#DDD0B8;
+    --white:#FFFDF9;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--crust);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    padding-bottom:84px;
+  }
+  h1,h2,h3{font-family:'Fraunces', serif; margin:0; font-weight:600;}
+  .mono{font-family:'IBM Plex Mono', monospace;}
+
+  header.top{
+    padding:22px 18px 16px;
+    background:linear-gradient(180deg, var(--crust) 0%, #2C1F17 100%);
+    color:var(--paper);
+    position:relative;
+    overflow:hidden;
+  }
+  header.top::after{
+    content:"";
+    position:absolute; right:-30px; top:-30px;
+    width:140px; height:140px; border-radius:50%;
+    background:radial-gradient(circle, rgba(231,169,60,0.35), transparent 70%);
+  }
+  header.top .eyebrow{
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--yolk); font-weight:600; margin-bottom:4px;
+  }
+  header.top h1{font-size:23px; line-height:1.15;}
+  header.top p{margin:6px 0 0; font-size:13px; color:#D9CBB8; max-width:34ch;}
+  header.top .save-badge{
+    display:inline-flex; align-items:center; gap:5px;
+    margin-top:10px; font-size:11px; color:#D9CBB8;
+    background:rgba(255,255,255,0.08); border-radius:20px;
+    padding:4px 10px 4px 8px; font-weight:500;
+  }
+  header.top .save-badge .dot{
+    width:6px; height:6px; border-radius:50%; background:#5C9A5C;
+    transition:background .2s;
+  }
+  header.top .save-badge.saving .dot{background:var(--yolk);}
+  header.top .save-badge button{
+    background:none; border:none; color:#D9CBB8; text-decoration:underline;
+    font-size:11px; cursor:pointer; padding:0; margin-left:6px; font-family:inherit;
+  }
+
+  main{max-width:560px; margin:0 auto; padding:16px 14px 8px;}
+
+  .panel{display:none;}
+  .panel.active{display:block; animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+  .section-title{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin:22px 0 10px;
+  }
+  .section-title h2{font-size:18px;}
+  .section-title .tag{
+    font-size:11px; color:var(--crust-soft); font-family:'IBM Plex Mono',monospace;
+  }
+  .section-title:first-child{margin-top:4px;}
+
+  .card{
+    background:var(--white);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px 14px 12px;
+    margin-bottom:10px;
+  }
+  .card .ing-name{
+    font-weight:600; font-size:14.5px; margin-bottom:10px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .card .ing-note{
+    font-size:11.5px; color:var(--tomato); font-weight:500;
+    background:rgba(184,74,50,0.08); border-radius:8px; padding:4px 8px;
+    margin:-4px 0 10px; display:inline-block;
+  }
+  .field-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .field{flex:1 1 90px; min-width:90px;}
+  .field label{
+    display:block; font-size:10.5px; color:var(--crust-soft);
+    margin-bottom:4px; text-transform:uppercase; letter-spacing:.03em; font-weight:600;
+  }
+  .input-wrap{position:relative;}
+  .input-wrap .prefix{
+    position:absolute; left:9px; top:50%; transform:translateY(-50%);
+    font-size:12.5px; color:var(--crust-soft); pointer-events:none;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  input[type=text]{
+    width:100%; border:1.5px solid var(--line); border-radius:10px;
+    padding:9px 10px; font-size:14.5px; font-family:'IBM Plex Mono',monospace;
+    background:var(--paper); color:var(--crust);
+    transition:border-color .15s;
+  }
+  input[type=text].with-prefix{padding-left:24px;}
+  input[type=text]:focus{outline:none; border-color:var(--yolk-deep); background:var(--white);}
+  input[type=text].invalid{border-color:var(--tomato);}
+
+  .result-line{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-top:10px; padding-top:10px; border-top:1px dashed var(--line);
+    font-size:13.5px;
+  }
+  .result-line .val{font-family:'IBM Plex Mono',monospace; font-weight:600;}
+
+  .totals-card{
+    background:var(--crust); color:var(--paper);
+    border-radius:var(--radius); padding:16px;
+    margin:14px 0 6px;
+  }
+  .totals-card .row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:7px 0; font-size:14px;
+  }
+  .totals-card .row + .row{border-top:1px solid rgba(255,255,255,0.1);}
+  .totals-card .row.hero{
+    font-family:'Fraunces',serif; font-size:20px; font-weight:600; color:var(--yolk);
+  }
+  .totals-card .row .val{font-family:'IBM Plex Mono',monospace;}
+
+  .prod-card{
+    border:1.5px solid var(--line); border-radius:var(--radius);
+    background:var(--white); margin-bottom:14px; overflow:hidden;
+  }
+  .prod-head{
+    background:var(--paper-2); padding:12px 14px;
+    display:flex; justify-content:space-between; align-items:center;
+    gap:10px;
+  }
+  .prod-head h3{font-size:15.5px;}
+  .prod-body{padding:12px 14px 14px;}
+  .breakdown{margin:10px 0; font-size:13px;}
+  .breakdown .b-row{
+    display:flex; justify-content:space-between; padding:4px 0;
+    color:var(--crust-soft);
+  }
+  .breakdown .b-row .val{font-family:'IBM Plex Mono',monospace; color:var(--crust);}
+  .margin-banner{
+    margin-top:10px; border-radius:12px; padding:10px 12px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .margin-banner.pos{background:rgba(92,122,84,0.12);}
+  .margin-banner.neg{background:rgba(184,74,50,0.12);}
+  .margin-banner .label{font-size:12px; color:var(--crust-soft); font-weight:600;}
+  .margin-banner .amt{font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:16px;}
+  .margin-banner.pos .amt{color:var(--sage);}
+  .margin-banner.neg .amt{color:var(--tomato);}
+  .margin-banner .pct{font-size:11.5px; color:var(--crust-soft); font-family:'IBM Plex Mono',monospace;}
+
+  .config-card{margin-bottom:16px;}
+
+  .pdf-btn{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    width:100%; background:var(--yolk); color:var(--crust);
+    border:none; border-radius:14px; padding:15px;
+    font-family:'IBM Plex Sans',sans-serif; font-weight:700; font-size:15px;
+    cursor:pointer; margin:18px 0 6px;
+    box-shadow:0 4px 0 var(--yolk-deep);
+    transition:transform .1s, box-shadow .1s;
+  }
+  .pdf-btn:active{transform:translateY(3px); box-shadow:0 1px 0 var(--yolk-deep);}
+  .pdf-btn:disabled{opacity:.6;}
+  .helper-text{font-size:12px; color:var(--crust-soft); text-align:center; margin-bottom:14px;}
+
+  nav.tabbar{
+    position:fixed; bottom:0; left:0; right:0;
+    background:var(--white); border-top:1px solid var(--line);
+    display:flex; padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+    z-index:50;
+  }
+  nav.tabbar button{
+    flex:1; background:none; border:none; padding:8px 2px 6px;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    color:var(--crust-soft); font-family:'IBM Plex Sans',sans-serif;
+    font-size:10.5px; font-weight:600; cursor:pointer; border-radius:10px;
+  }
+  nav.tabbar button .ic{font-size:19px; line-height:1;}
+  nav.tabbar button.active{color:var(--yolk-deep); background:rgba(231,169,60,0.12);}
+
+  ::selection{background:var(--yolk); color:var(--crust);}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="eyebrow">Precificação de tortas</div>
+  <h1 id="tabHeadline">Massa</h1>
+  <p id="tabSub">Preencha os ingredientes da massa para calcular o custo por unidade.</p>
+  <div class="save-badge" id="saveBadge"><span class="dot"></span><span id="saveBadgeText">Seus dados ficam salvos neste celular</span><button id="btnLimparDados" type="button">limpar</button></div>
+</header>
+
+<main>
+
+  <!-- ================= MASSA ================= -->
+  <section class="panel active" id="panel-massa">
+    <div class="section-title">
+      <h2>Rendimento</h2>
+    </div>
+    <div class="card">
+      <div class="field-row">
+        <div class="field">
+          <label for="massaUnidades">Unidades produzidas</label>
+          <div class="input-wrap">
+            <input type="text" inputmode="decimal" id="massaUnidades" class="numeric-input" value="8">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Ingredientes da massa</h2>
+      <span class="tag">custo na receita</span>
+    </div>
+    <div id="massaIngredientes"></div>
+
+    <div class="totals-card">
+      <div class="row"><span>Custo total da massa</span><span class="val" id="massaCustoTotal">—</span></div>
+      <div class="row hero"><span>Custo por unidade</span><span class="val" id="massaCustoUnit">—</span></div>
+    </div>
+  </section>
+
+  <!-- ================= RECHEIO ================= -->
+  <section class="panel" id="panel-recheio">
+    <div class="section-title">
+      <h2>Frango (base)</h2>
+      <span class="tag">usado em 3 sabores</span>
+    </div>
+    <div id="recheioFrango"></div>
+
+    <div class="section-title">
+      <h2>Legumes</h2>
+      <span class="tag">recheio frango c/ legumes</span>
+    </div>
+    <div id="recheioLegumes"></div>
+
+    <div class="totals-card">
+      <div class="row hero"><span>Custo total dos legumes</span><span class="val" id="legumesCustoTotal">—</span></div>
+    </div>
+  </section>
+
+  <!-- ================= SABORES DE TORTA (id interno: adicionais) ================= -->
+  <section class="panel" id="panel-adicionais">
+    <div class="section-title">
+      <h2>Ingredientes dos sabores</h2>
+      <span class="tag">recheios especiais</span>
+    </div>
+    <div id="adicionaisIngredientes"></div>
+
+    <div class="section-title">
+      <h2>Embalagem</h2>
+    </div>
+    <div class="card">
+      <div class="ing-name">🧻 Embalagem de alumínio (1 unidade)</div>
+      <div class="field-row">
+        <div class="field">
+          <label for="embalagemCusto">Preço pago (R$)</label>
+          <div class="input-wrap">
+            <span class="prefix">R$</span>
+            <input type="text" inputmode="decimal" class="numeric-input with-prefix" id="embalagemCusto" value="" placeholder="0,00">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="totals-card">
+      <div class="row hero"><span>Custo total dos sabores</span><span class="val" id="adicionaisCustoTotal">—</span></div>
+    </div>
+  </section>
+
+  <!-- ================= PRODUTO FINAL ================= -->
+  <section class="panel" id="panel-final">
+    <div class="section-title">
+      <h2>Parâmetros gerais</h2>
+    </div>
+    <div class="card config-card">
+      <div class="field-row">
+        <div class="field">
+          <label for="comissaoEntregador">Comissão entregador (%)</label>
+          <div class="input-wrap">
+            <input type="text" inputmode="decimal" class="numeric-input" id="comissaoEntregador" value="15">
+          </div>
+        </div>
+        <div class="field">
+          <label for="taxaMaquininha">Taxa maquininha (%)</label>
+          <div class="input-wrap">
+            <input type="text" inputmode="decimal" class="numeric-input" id="taxaMaquininha" value="3.2">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Produtos</h2>
+      <span class="tag">preço de venda</span>
+    </div>
+    <div id="produtosFinal"></div>
+
+    <button class="pdf-btn" id="btnPdf">📄 Gerar relatório em PDF</button>
+    <div class="helper-text">Inclui custos diretos por ingrediente, custo total, custo unitário e um gráfico comparando preço, custo e margem.</div>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button class="tab-btn active" data-tab="massa"><span class="ic">🥧</span>Massa</button>
+  <button class="tab-btn" data-tab="recheio"><span class="ic">🍗</span>Recheio</button>
+  <button class="tab-btn" data-tab="adicionais"><span class="ic">🍰</span>Sabores</button>
+  <button class="tab-btn" data-tab="final"><span class="ic">💰</span>Produto final</button>
+</nav>
+
+<script>
+/* ============ ESTADO (valores iniciais = planilha original) ============ */
+const state = {
+  massa: {
+    unidadesProduzidas: 8,
+    ingredientes: [
+      { id:'m1', nome:'2 Ovos', unidade:'un', usada:2, comprada:30, custoTotal:'' },
+      { id:'m2', nome:'Leite', unidade:'ml', usada:720, comprada:1000, custoTotal:'' },
+      { id:'m3', nome:'Óleo', unidade:'ml', usada:120, comprada:1000, custoTotal:'' },
+      { id:'m4', nome:'Sal', unidade:'g', usada:5, comprada:1000, custoTotal:'' },
+      { id:'m5', nome:'Amido de milho', unidade:'g', usada:60, comprada:500, custoTotal:'' },
+      { id:'m6', nome:'Farinha de trigo', unidade:'g', usada:120, comprada:1000, custoTotal:'' },
+      { id:'m7', nome:'Fermento em pó', unidade:'g', usada:8, comprada:100, custoTotal:'' },
+      { id:'m8', nome:'Queijo mussarela ralado', unidade:'g', usada:37.5, comprada:300, custoTotal:'' },
+    ]
+  },
+  recheio: {
+    frango: { id:'r-frango', nome:'Frango', unidade:'g', usada:150, comprada:1000, custoTotal:'' },
+    legumes: [
+      { id:'l1', nome:'Abobrinha', unidade:'g', usada:180, comprada:1000, custoTotal:'', mult:1 },
+      { id:'l2', nome:'Berinjela', unidade:'g', usada:305, comprada:1000, custoTotal:'', mult:1 },
+      { id:'l3', nome:'Tomate', unidade:'g', usada:125, comprada:1000, custoTotal:'', mult:2 },
+      { id:'l4', nome:'Cenoura', unidade:'g', usada:130, comprada:1000, custoTotal:'', mult:1 },
+      { id:'l5', nome:'Alho', unidade:'g', usada:8, comprada:1000, custoTotal:'', mult:1 },
+    ]
+  },
+  adicionais: {
+    ingredientes: [
+      { id:'a1', nome:'Requeijão', unidade:'g', usada:110, comprada:220, custoTotal:'', usedBy:'Frango com requeijão' },
+      { id:'a2', nome:'Calabresa toscana', unidade:'g', usada:43, comprada:1000, custoTotal:'', usedBy:'Calabresa com cheddar' },
+      { id:'a3', nome:'Cheddar', unidade:'g', usada:100, comprada:1500, custoTotal:'', usedBy:'Frango e Calabresa c/ cheddar' },
+    ],
+    embalagemAluminio: ''
+  },
+  final: {
+    comissaoEntregador: 15,
+    taxaMaquininha: 3.2,
+    produtos: [
+      { nome:'Frango com legumes', precoVenda: '' },
+      { nome:'Frango com requeijão', precoVenda: '' },
+      { nome:'Frango com cheddar', precoVenda: '' },
+      { nome:'Calabresa com cheddar', precoVenda: '' },
+    ]
+  }
+};
+
+const BRL = v => { const n = Number(v); return 'R$ ' + (isFinite(n) ? n.toFixed(2).replace('.', ',') : '0,00'); };
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
+
+function custoReceita(ing){
+  if (!ing.comprada) return 0;
+  return (ing.usada / ing.comprada) * ing.custoTotal * (ing.mult || 1);
+}
+
+/* ============ RENDER: linhas de ingrediente reutilizável ============ */
+function ingredientCardHTML(ing, note){
+  return `
+    <div class="card" data-ing="${ing.id}">
+      <div class="ing-name">🥣 ${ing.nome}${ing.unidade ? ` <span style="font-weight:400;color:var(--crust-soft);font-size:12px;">(${ing.unidade})</span>` : ''}</div>
+      ${note ? `<div class="ing-note">${note}</div>` : ''}
+      <div class="field-row">
+        <div class="field">
+          <label>Qtd. usada</label>
+          <div class="input-wrap"><input type="text" inputmode="decimal" class="numeric-input" data-field="usada" data-ing="${ing.id}" value="${ing.usada}"></div>
+        </div>
+        <div class="field">
+          <label>Qtd. comprada</label>
+          <div class="input-wrap"><input type="text" inputmode="decimal" class="numeric-input" data-field="comprada" data-ing="${ing.id}" value="${ing.comprada}"></div>
+        </div>
+        <div class="field">
+          <label>Preço pago</label>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="text" inputmode="decimal" class="numeric-input with-prefix" data-field="custoTotal" data-ing="${ing.id}" value="${ing.custoTotal === '' ? '' : ing.custoTotal}" placeholder="0,00"></div>
+        </div>
+      </div>
+      <div class="result-line"><span>Custo na receita</span><span class="val" id="res-${ing.id}">—</span></div>
+    </div>`;
+}
+
+function findIngredient(id){
+  if (id === state.recheio.frango.id) return state.recheio.frango;
+  for (const list of [state.massa.ingredientes, state.recheio.legumes, state.adicionais.ingredientes]){
+    const found = list.find(i => i.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function renderStaticLists(){
+  document.getElementById('massaIngredientes').innerHTML =
+    state.massa.ingredientes.map(i => ingredientCardHTML(i)).join('');
+
+  document.getElementById('recheioFrango').innerHTML = ingredientCardHTML(state.recheio.frango);
+  document.getElementById('recheioLegumes').innerHTML =
+    state.recheio.legumes.map(i => ingredientCardHTML(i, i.mult && i.mult !== 1 ? `Cálculo considera dobro da porção (×${i.mult}), conforme receita original` : null)).join('');
+
+  document.getElementById('adicionaisIngredientes').innerHTML =
+    state.adicionais.ingredientes.map(i => ingredientCardHTML(i, `Usado em: ${i.usedBy}`)).join('');
+
+  document.getElementById('produtosFinal').innerHTML = state.final.produtos.map((p, i) => `
+    <div class="prod-card" data-prod="${i}">
+      <div class="prod-head">
+        <h3>${p.nome}</h3>
+      </div>
+      <div class="prod-body">
+        <div class="field">
+          <label>Preço de venda</label>
+          <div class="input-wrap"><span class="prefix">R$</span><input type="text" inputmode="decimal" class="numeric-input with-prefix" data-field="precoVenda" data-prod="${i}" value="${p.precoVenda === '' ? '' : p.precoVenda}" placeholder="0,00"></div>
+        </div>
+        <div class="breakdown">
+          <div class="b-row"><span>Massa</span><span class="val" id="pf-massa-${i}">—</span></div>
+          <div class="b-row"><span>Recheio</span><span class="val" id="pf-recheio-${i}">—</span></div>
+          <div class="b-row"><span>Embalagem</span><span class="val" id="pf-emb-${i}">—</span></div>
+          <div class="b-row" style="border-top:1px dashed var(--line);margin-top:4px;padding-top:8px;font-weight:700;color:var(--crust);"><span>Custo unitário</span><span class="val" id="pf-custounit-${i}">—</span></div>
+          <div class="b-row"><span>Frete (comissão)</span><span class="val" id="pf-frete-${i}">—</span></div>
+          <div class="b-row"><span>Taxa maquininha</span><span class="val" id="pf-taxa-${i}">—</span></div>
+        </div>
+        <div class="margin-banner" id="pf-banner-${i}">
+          <div>
+            <div class="label">Margem de contribuição</div>
+            <div class="pct" id="pf-pct-${i}">—</div>
+          </div>
+          <div class="amt" id="pf-margem-${i}">—</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ============ CÁLCULO PRINCIPAL ============ */
+function recalc(){
+  // Massa
+  const custoTotalMassa = state.massa.ingredientes.reduce((s,i) => s + custoReceita(i), 0);
+  const custoUnitMassa = state.massa.unidadesProduzidas > 0 ? custoTotalMassa / state.massa.unidadesProduzidas : 0;
+
+  state.massa.ingredientes.forEach(i => {
+    const el = document.getElementById('res-' + i.id);
+    if (el) el.textContent = BRL(custoReceita(i));
+  });
+  document.getElementById('massaCustoTotal').textContent = BRL(custoTotalMassa);
+  document.getElementById('massaCustoUnit').textContent = BRL(custoUnitMassa);
+
+  // Recheio
+  const custoFrango = custoReceita(state.recheio.frango);
+  document.getElementById('res-' + state.recheio.frango.id).textContent = BRL(custoFrango);
+  const custoTotalLegumes = state.recheio.legumes.reduce((s,i) => s + custoReceita(i), 0);
+  state.recheio.legumes.forEach(i => {
+    const el = document.getElementById('res-' + i.id);
+    if (el) el.textContent = BRL(custoReceita(i));
+  });
+  document.getElementById('legumesCustoTotal').textContent = BRL(custoTotalLegumes);
+
+  // Adicionais
+  const [reqIng, calIng, chedIng] = state.adicionais.ingredientes;
+  const custoRequeijao = custoReceita(reqIng);
+  const custoCalabresa = custoReceita(calIng);
+  const custoCheddar = custoReceita(chedIng);
+  state.adicionais.ingredientes.forEach(i => {
+    const el = document.getElementById('res-' + i.id);
+    if (el) el.textContent = BRL(custoReceita(i));
+  });
+  const embalagem = num(state.adicionais.embalagemAluminio);
+  const custoTotalAdicionais = custoRequeijao + custoCalabresa + custoCheddar + embalagem;
+  document.getElementById('adicionaisCustoTotal').textContent = BRL(custoTotalAdicionais);
+
+  // Recheio por produto
+  const recheioCost = [
+    custoTotalLegumes / 4 + custoFrango,
+    custoFrango + custoRequeijao,
+    custoFrango + custoCheddar,
+    custoCalabresa + custoCheddar,
+  ];
+
+  const comissao = state.final.comissaoEntregador / 100;
+  const taxaCartao = state.final.taxaMaquininha / 100;
+
+  const resultados = state.final.produtos.map((p, i) => {
+    const precoVenda = num(p.precoVenda);
+    const custosVariaveis = custoUnitMassa + recheioCost[i] + embalagem;
+    const frete = precoVenda * comissao;
+    const taxa = precoVenda * taxaCartao;
+    const margemRS = precoVenda - custosVariaveis;
+    const margemPct = precoVenda > 0 ? (margemRS / precoVenda) * 100 : 0;
+    return { nome:p.nome, precoVenda, massa:custoUnitMassa, recheio:recheioCost[i], embalagem, custosVariaveis, frete, taxa, margemRS, margemPct };
+  });
+
+  resultados.forEach((r, i) => {
+    document.getElementById(`pf-massa-${i}`).textContent = BRL(r.massa);
+    document.getElementById(`pf-recheio-${i}`).textContent = BRL(r.recheio);
+    document.getElementById(`pf-emb-${i}`).textContent = BRL(r.embalagem);
+    document.getElementById(`pf-custounit-${i}`).textContent = BRL(r.custosVariaveis);
+    document.getElementById(`pf-frete-${i}`).textContent = BRL(r.frete);
+    document.getElementById(`pf-taxa-${i}`).textContent = BRL(r.taxa);
+    document.getElementById(`pf-margem-${i}`).textContent = BRL(r.margemRS);
+    document.getElementById(`pf-pct-${i}`).textContent = r.margemPct.toFixed(1).replace('.', ',') + '% do preço';
+    const banner = document.getElementById(`pf-banner-${i}`);
+    banner.className = 'margin-banner ' + (r.margemRS >= 0 ? 'pos' : 'neg');
+  });
+
+  return resultados;
+}
+
+/* ============ VALIDAÇÃO NUMÉRICA ============ */
+function sanitizeNumericInput(el){
+  let v = el.value.replace(/[^0-9.,]/g, '');
+  const parts = v.split(/[.,]/);
+  if (parts.length > 2) v = parts[0] + ',' + parts.slice(1).join('');
+  el.value = v;
+}
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.classList.contains('numeric-input')) return;
+  sanitizeNumericInput(el);
+
+  const ingId = el.dataset.ing;
+  const prodIdx = el.dataset.prod;
+  const field = el.dataset.field;
+
+  if (el.id === 'massaUnidades'){
+    state.massa.unidadesProduzidas = num(el.value);
+  } else if (el.id === 'embalagemCusto'){
+    state.adicionais.embalagemAluminio = num(el.value);
+  } else if (el.id === 'comissaoEntregador'){
+    state.final.comissaoEntregador = num(el.value);
+  } else if (el.id === 'taxaMaquininha'){
+    state.final.taxaMaquininha = num(el.value);
+  } else if (ingId && field){
+    const ing = findIngredient(ingId);
+    if (ing) ing[field] = num(el.value);
+  } else if (prodIdx !== undefined && field === 'precoVenda'){
+    state.final.produtos[+prodIdx].precoVenda = num(el.value);
+  }
+  recalc();
+  salvarNoStorage();
+});
+
+/* ============ TABS ============ */
+const tabInfo = {
+  massa: { title:'Massa', sub:'Preencha os ingredientes da massa para calcular o custo por unidade.' },
+  recheio: { title:'Recheio', sub:'Frango e legumes usados nos recheios das tortas.' },
+  adicionais: { title:'Sabores de torta', sub:'Ingredientes dos sabores especiais e embalagem de cada torta.' },
+  final: { title:'Produto final', sub:'Preço de venda, custo unitário e margem de cada torta.' },
+};
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('panel-' + tab).classList.add('active');
+    document.getElementById('tabHeadline').textContent = tabInfo[tab].title;
+    document.getElementById('tabSub').textContent = tabInfo[tab].sub;
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+/* ============ GRÁFICO NATIVO NO PDF (sem depender de nenhuma lib de gráfico) ============ */
+function desenharGraficoPdf(doc, resultados, marginX, yStart, larguraTotal){
+  const cores = {
+    preco:  [231, 169, 60],   // yolk
+    custo:  [59, 42, 32],     // crust
+    margem: [92, 122, 84],    // sage
+    margemNeg: [184, 74, 50] // tomato
+  };
+  const alturaGrafico = 62;
+  const baseY = yStart + alturaGrafico;
+  const maxValor = Math.max(1, ...resultados.map(r => Math.max(r.precoVenda, r.custosVariaveis)));
+
+  const nGrupos = resultados.length;
+  const gapGrupo = 6;
+  const larguraGrupo = (larguraTotal - gapGrupo * (nGrupos - 1)) / nGrupos;
+  const nBarras = 3;
+  const gapBarra = 1.5;
+  const larguraBarra = (larguraGrupo - gapBarra * (nBarras - 1)) / nBarras;
+
+  // eixo base
+  doc.setDrawColor(210);
+  doc.line(marginX, baseY, marginX + larguraTotal, baseY);
+
+  resultados.forEach((r, i) => {
+    const xGrupo = marginX + i * (larguraGrupo + gapGrupo);
+    const valores = [
+      { v: r.precoVenda, cor: cores.preco },
+      { v: r.custosVariaveis, cor: cores.custo },
+      { v: Math.max(r.margemRS, 0), cor: r.margemRS >= 0 ? cores.margem : cores.margemNeg },
+    ];
+    valores.forEach((item, j) => {
+      const h = (item.v / maxValor) * (alturaGrafico - 8);
+      const x = xGrupo + j * (larguraBarra + gapBarra);
+      const y = baseY - h;
+      doc.setFillColor(...item.cor);
+      doc.rect(x, y, larguraBarra, h, 'F');
+      doc.setFontSize(6.2);
+      doc.setTextColor(60);
+      doc.text(item.v.toFixed(2).replace('.', ','), x + larguraBarra / 2, y - 1, { align:'center' });
+    });
+    // rótulo do produto (quebra em até 2 linhas)
+    doc.setFontSize(7);
+    doc.setTextColor(20);
+    const palavras = r.nome.split(' ');
+    const meio = Math.ceil(palavras.length / 2);
+    const linha1 = palavras.slice(0, meio).join(' ');
+    const linha2 = palavras.slice(meio).join(' ');
+    doc.text(linha1, xGrupo + larguraGrupo / 2, baseY + 4.5, { align:'center' });
+    if (linha2) doc.text(linha2, xGrupo + larguraGrupo / 2, baseY + 8.5, { align:'center' });
+  });
+
+  // legenda
+  const legendaY = baseY + 15;
+  const itensLegenda = [
+    { label:'Preço de venda', cor: cores.preco },
+    { label:'Custo unitário', cor: cores.custo },
+    { label:'Margem (R$)', cor: cores.margem },
+  ];
+  let lx = marginX;
+  itensLegenda.forEach(item => {
+    doc.setFillColor(...item.cor);
+    doc.rect(lx, legendaY - 2.8, 3, 3, 'F');
+    doc.setFontSize(7.5);
+    doc.setTextColor(40);
+    doc.text(item.label, lx + 4.5, legendaY);
+    lx += doc.getTextWidth(item.label) + 16;
+  });
+
+  return legendaY + 6;
+}
+
+/* ============ PDF ============ */
+document.getElementById('btnPdf').addEventListener('click', () => {
+  const btn = document.getElementById('btnPdf');
+  const textoOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Gerando...';
+
+  try {
+    if (!window.jspdf || !window.jspdf.jsPDF){
+      throw new Error('A biblioteca de PDF não carregou. Verifique sua conexão com a internet e tente novamente.');
+    }
+
+    const resultados = recalc();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit:'mm', format:'a4' });
+    const marginX = 15;
+    const pageWidth = 210;
+    const contentWidth = pageWidth - marginX * 2;
+    let y = 18;
+
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(17);
+    doc.text('Relatório de Custo e Margem — Tortas', marginX, y);
+    y += 6;
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(9);
+    doc.setTextColor(110);
+    doc.text('Gerado em ' + new Date().toLocaleString('pt-BR'), marginX, y);
+    doc.setTextColor(20);
+    y += 10;
+
+    function sectionTitle(t){
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(12.5);
+      doc.text(t, marginX, y);
+      y += 2;
+      doc.setDrawColor(220);
+      doc.line(marginX, y, marginX + contentWidth, y);
+      y += 6;
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(9.5);
+    }
+    function row(label, value, bold){
+      if (y > 275){ doc.addPage(); y = 18; }
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.text(label, marginX, y);
+      doc.text(value, marginX + contentWidth, y, { align:'right' });
+      y += 5.5;
+    }
+
+    sectionTitle('Custos diretos por ingrediente — Massa');
+    state.massa.ingredientes.forEach(i => row(i.nome, BRL(custoReceita(i))));
+    row('Custo total da massa', BRL(state.massa.ingredientes.reduce((s,i)=>s+custoReceita(i),0)), true);
+    row('Custo por unidade (massa)', BRL(resultados[0].massa), true);
+    y += 3;
+
+    sectionTitle('Custos diretos por ingrediente — Recheio');
+    row(state.recheio.frango.nome, BRL(custoReceita(state.recheio.frango)));
+    state.recheio.legumes.forEach(i => row(i.nome, BRL(custoReceita(i))));
+    row('Custo total dos legumes', BRL(state.recheio.legumes.reduce((s,i)=>s+custoReceita(i),0)), true);
+    y += 3;
+
+    if (y > 230){ doc.addPage(); y = 18; }
+    sectionTitle('Custos diretos por ingrediente — Sabores de torta');
+    state.adicionais.ingredientes.forEach(i => row(i.nome, BRL(custoReceita(i))));
+    row('Embalagem de alumínio', BRL(num(state.adicionais.embalagemAluminio)));
+    y += 3;
+
+    if (y > 220){ doc.addPage(); y = 18; }
+    sectionTitle('Produto final — custo unitário e margem');
+    resultados.forEach(r => {
+      if (y > 255){ doc.addPage(); y = 18; }
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(10.5);
+      doc.text(r.nome, marginX, y);
+      y += 5.5;
+      doc.setFontSize(9.5);
+      row('  Preço de venda', BRL(r.precoVenda));
+      row('  Custo total (custo unitário)', BRL(r.custosVariaveis), true);
+      row('  Margem de contribuição', BRL(r.margemRS) + '  (' + r.margemPct.toFixed(1).replace('.',',') + '%)', true);
+      y += 2;
+    });
+
+    if (y > 190){ doc.addPage(); y = 18; }
+    y += 2;
+    sectionTitle('Gráfico — preço, custo e margem por produto');
+    desenharGraficoPdf(doc, resultados, marginX, y, contentWidth);
+
+    doc.save('relatorio-custo-tortas.pdf');
+  } catch (err) {
+    console.error(err);
+    alert('Não foi possível gerar o PDF: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+});
+
+/* ============ PERSISTÊNCIA (localStorage) ============ */
+const STORAGE_KEY = 'calc-tortas:v1';
+
+function todosIngredientes(){
+  return [
+    ...state.massa.ingredientes,
+    state.recheio.frango,
+    ...state.recheio.legumes,
+    ...state.adicionais.ingredientes,
+  ];
+}
+
+function coletarDadosPersistentes(){
+  const ingredientes = {};
+  todosIngredientes().forEach(ing => { ingredientes[ing.id] = ing.custoTotal; });
+  return {
+    unidadesProduzidas: state.massa.unidadesProduzidas,
+    embalagemAluminio: state.adicionais.embalagemAluminio,
+    comissaoEntregador: state.final.comissaoEntregador,
+    taxaMaquininha: state.final.taxaMaquininha,
+    ingredientes,
+    precosVenda: state.final.produtos.map(p => p.precoVenda),
+  };
+}
+
+function aplicarDadosPersistentes(dados){
+  if (!dados) return false;
+  if (dados.unidadesProduzidas !== undefined) state.massa.unidadesProduzidas = dados.unidadesProduzidas;
+  if (dados.embalagemAluminio !== undefined) state.adicionais.embalagemAluminio = dados.embalagemAluminio;
+  if (dados.comissaoEntregador !== undefined) state.final.comissaoEntregador = dados.comissaoEntregador;
+  if (dados.taxaMaquininha !== undefined) state.final.taxaMaquininha = dados.taxaMaquininha;
+  if (dados.ingredientes){
+    todosIngredientes().forEach(ing => {
+      if (dados.ingredientes[ing.id] !== undefined) ing.custoTotal = dados.ingredientes[ing.id];
+    });
+  }
+  if (Array.isArray(dados.precosVenda)){
+    dados.precosVenda.forEach((v, i) => { if (state.final.produtos[i]) state.final.produtos[i].precoVenda = v; });
+  }
+  return true;
+}
+
+let storageDisponivel = true;
+function salvarNoStorage(){
+  if (!storageDisponivel) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(coletarDadosPersistentes()));
+    piscarBadgeSalvo();
+  } catch (e){
+    // modo privado, quota excedida, etc. — segue funcionando sem salvar
+    storageDisponivel = false;
+    const txt = document.getElementById('saveBadgeText');
+    if (txt) txt.textContent = 'Não foi possível salvar neste navegador';
+  }
+}
+function carregarDoStorage(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    return aplicarDadosPersistentes(JSON.parse(raw));
+  } catch (e){
+    return false;
+  }
+}
+let badgeTimeout;
+function piscarBadgeSalvo(){
+  const badge = document.getElementById('saveBadge');
+  if (!badge) return;
+  badge.classList.add('saving');
+  clearTimeout(badgeTimeout);
+  badgeTimeout = setTimeout(() => badge.classList.remove('saving'), 350);
+}
+
+document.getElementById('btnLimparDados').addEventListener('click', () => {
+  const ok = confirm('Isso vai apagar todos os preços preenchidos neste celular. Deseja continuar?');
+  if (!ok) return;
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+  location.reload();
+});
+
+/* ============ INIT ============ */
+const dadosRestaurados = carregarDoStorage();
+renderStaticLists();
+recalc();
+if (dadosRestaurados){
+  document.getElementById('saveBadgeText').textContent = 'Dados salvos anteriormente foram restaurados';
+}
+</script>
+</body>
+</html>
